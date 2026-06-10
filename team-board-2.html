@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>לוח ניהול צוות</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    background: #F8FAFC;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    padding: 24px 16px;
+    direction: rtl;
+  }
+  .header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 28px; flex-wrap: wrap; gap: 12px;
+  }
+  .header h1 { font-size: 26px; font-weight: 800; color: #1E293B; letter-spacing: -0.5px; }
+  .header p  { margin-top: 4px; color: #64748B; font-size: 14px; }
+  .btn-add-member {
+    background: #4F46E5; color: #fff; border: none; border-radius: 10px;
+    padding: 10px 20px; font-size: 14px; font-weight: 700; cursor: pointer;
+    box-shadow: 0 2px 8px #4F46E540; display: flex; align-items: center; gap: 6px;
+    font-family: inherit;
+  }
+  .add-member-form {
+    display: none; margin-bottom: 20px; background: #fff; border-radius: 12px;
+    padding: 16px; box-shadow: 0 2px 12px #0001; align-items: center; gap: 10px;
+  }
+  .add-member-form.visible { display: flex; }
+  .add-member-form input {
+    flex: 1; padding: 8px 12px; border-radius: 8px; border: 1.5px solid #CBD5E1;
+    font-size: 15px; outline: none; text-align: right; font-family: inherit;
+  }
+  .btn-confirm { background: #4F46E5; color: #fff; border: none; border-radius: 8px; padding: 8px 18px; font-weight: 700; cursor: pointer; font-family: inherit; }
+  .btn-cancel  { background: #F1F5F9; color: #64748B; border: none; border-radius: 8px; padding: 8px 14px; font-weight: 600; cursor: pointer; font-family: inherit; }
+  .board { display: flex; gap: 16px; overflow-x: auto; padding-bottom: 16px; align-items: flex-start; }
+  .column {
+    min-width: 230px; flex: 0 0 230px; border-radius: 16px;
+    border: 2px solid; transition: all 0.18s; box-shadow: 0 2px 8px #0001;
+  }
+  .col-header {
+    border-radius: 14px 14px 0 0; padding: 14px 16px 12px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .col-header-name { color: #fff; font-weight: 800; font-size: 16px; }
+  .col-header-right { display: flex; align-items: center; gap: 6px; }
+  .col-count { background: #ffffff30; color: #fff; border-radius: 20px; padding: 2px 10px; font-size: 12px; font-weight: 700; }
+  .btn-remove-member { background: none; border: none; color: #ffffff80; cursor: pointer; font-size: 18px; line-height: 1; padding: 0 2px; }
+  .col-body { padding: 12px 12px 4px; }
+  .empty-msg { color: #94A3B8; font-size: 13px; text-align: center; padding: 12px 0; font-style: italic; }
+
+  /* Project card */
+  .project-card {
+    background: #fff; border-radius: 10px; padding: 10px 12px;
+    margin-bottom: 8px; cursor: grab;
+    box-shadow: 0 1px 4px #0001; transition: box-shadow 0.15s, opacity 0.15s;
+    user-select: none; border: 1.5px solid;
+  }
+  .project-card:active { cursor: grabbing; }
+  .project-card.dragging { opacity: 0.4; }
+  .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; }
+  .project-text { font-size: 14px; color: #1E293B; font-weight: 500; flex: 1; line-height: 1.4; }
+  .project-edit-input {
+    flex: 1; border: none; outline: none; font-size: 14px;
+    text-align: right; background: transparent; font-family: inherit; font-weight: 500;
+  }
+  .btn-remove-proj { background: none; border: none; color: #CBD5E1; cursor: pointer; font-size: 18px; line-height: 1; padding: 0; flex-shrink: 0; }
+  .btn-remove-proj:hover { color: #94A3B8; }
+
+  /* Status badge */
+  .status-wrap { margin-top: 7px; position: relative; }
+  .status-badge {
+    display: inline-block; font-size: 11px; font-weight: 700;
+    border-radius: 20px; padding: 3px 10px; cursor: pointer;
+    border: 1.5px solid transparent; transition: opacity 0.15s;
+    white-space: nowrap;
+  }
+  .status-badge:hover { opacity: 0.8; }
+
+  /* Status dropdown */
+  .status-dropdown {
+    display: none; position: absolute; top: 110%; right: 0;
+    background: #fff; border: 1.5px solid #E2E8F0; border-radius: 10px;
+    box-shadow: 0 8px 24px #0002; z-index: 100; min-width: 160px; padding: 4px;
+  }
+  .status-dropdown.open { display: block; }
+  .status-option {
+    display: flex; align-items: center; gap: 8px;
+    padding: 7px 10px; border-radius: 7px; cursor: pointer; font-size: 12px; font-weight: 600;
+  }
+  .status-option:hover { background: #F1F5F9; }
+  .status-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+
+  /* Add project */
+  .add-project-form { display: none; gap: 6px; margin-top: 4px; margin-bottom: 8px; }
+  .add-project-form.visible { display: flex; }
+  .add-project-form input {
+    flex: 1; padding: 6px 10px; border-radius: 8px; border: 1.5px solid;
+    font-size: 13px; outline: none; text-align: right; font-family: inherit;
+  }
+  .btn-add-proj-confirm { color: #fff; border: none; border-radius: 8px; padding: 6px 10px; font-weight: 700; cursor: pointer; font-size: 13px; font-family: inherit; }
+  .btn-add-project {
+    width: 100%; background: none; border-radius: 8px; cursor: pointer;
+    padding: 7px 0; font-size: 13px; font-weight: 600; margin-bottom: 8px;
+    transition: background 0.15s; border: 1.5px dashed; font-family: inherit;
+  }
+  .footer { margin-top: 20px; color: #94A3B8; font-size: 12px; text-align: center; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <h1>🗂️ לוח ניהול צוות</h1>
+    <p>גרור פרויקטים בין חברי הצוות</p>
+  </div>
+  <button class="btn-add-member" onclick="showAddMemberForm()">＋ הוסף איש צוות</button>
+</div>
+
+<div class="add-member-form" id="addMemberForm">
+  <input type="text" id="newMemberInput" placeholder="שם איש הצוות"
+    onkeydown="if(event.key==='Enter')confirmAddMember(); if(event.key==='Escape')hideAddMemberForm();">
+  <button class="btn-confirm" onclick="confirmAddMember()">הוסף</button>
+  <button class="btn-cancel" onclick="hideAddMemberForm()">ביטול</button>
+</div>
+
+<div class="board" id="board"></div>
+
+<p class="footer">💡 גרור כרטיסים בין עמודות • לחץ פעמיים על פרויקט לעריכה • לחץ על הסטטוס לשינוי</p>
+
+<script>
+const COLORS = [
+  { bg:"#EEF2FF", border:"#818CF8", header:"#4F46E5", light:"#C7D2FE" },
+  { bg:"#FFF7ED", border:"#FB923C", header:"#EA580C", light:"#FED7AA" },
+  { bg:"#F0FDF4", border:"#4ADE80", header:"#16A34A", light:"#BBF7D0" },
+  { bg:"#FDF4FF", border:"#C084FC", header:"#9333EA", light:"#E9D5FF" },
+  { bg:"#FFF1F2", border:"#FB7185", header:"#E11D48", light:"#FECDD3" },
+  { bg:"#F0F9FF", border:"#38BDF8", header:"#0284C7", light:"#BAE6FD" },
+];
+
+const STATUSES = [
+  { key:"concept",    label:"קונספט",           bg:"#F1F5F9", color:"#475569", dot:"#94A3B8" },
+  { key:"prelim",     label:"תכנון ראשוני",      bg:"#EFF6FF", color:"#1D4ED8", dot:"#60A5FA" },
+  { key:"permit",     label:"בקשה להיתר",        bg:"#FFF7ED", color:"#C2410C", dot:"#FB923C" },
+  { key:"final",      label:"תכנון סופי",        bg:"#FDF4FF", color:"#7E22CE", dot:"#C084FC" },
+  { key:"tender",     label:"מכרז",              bg:"#ECFDF5", color:"#065F46", dot:"#34D399" },
+  { key:"execution",  label:"תכנון לביצוע",      bg:"#EEF2FF", color:"#3730A3", dot:"#818CF8" },
+  { key:"supervision",label:"פיקוח עליון",       bg:"#FFF1F2", color:"#9F1239", dot:"#FB7185" },
+];
+
+function getStatus(key) { return STATUSES.find(s => s.key === key) || STATUSES[0]; }
+
+const DEFAULT_MEMBERS = [
+  { id:1, name:"דנה לוי",    projects:[{id:"p1",text:"פיתוח מוצר A",status:"prelim"},{id:"p2",text:"ממשק לקוח",status:"concept"}] },
+  { id:2, name:"יוסי כהן",   projects:[{id:"p3",text:"תשתיות שרת",status:"execution"},{id:"p4",text:"אבטחת מידע",status:"final"},{id:"p5",text:"CI/CD",status:"tender"}] },
+  { id:3, name:"מיכל גרין",  projects:[{id:"p6",text:"עיצוב UX",status:"supervision"},{id:"p7",text:"מחקר משתמשים",status:"concept"}] },
+  { id:4, name:"אמיר שפירא", projects:[{id:"p8",text:"שיווק דיגיטלי",status:"permit"},{id:"p9",text:"קמפיין Q3",status:"prelim"}] },
+];
+
+let members = loadData();
+let nextId = 200;
+let draggingProjectId = null;
+let draggingFromMemberId = null;
+let openDropdown = null; // { memberId, projectId }
+
+function loadData() {
+  try { const s = localStorage.getItem('teamboard2'); if(s) return JSON.parse(s); } catch(e){}
+  return JSON.parse(JSON.stringify(DEFAULT_MEMBERS));
+}
+function saveData() {
+  try { localStorage.setItem('teamboard2', JSON.stringify(members)); } catch(e){}
+}
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// Close dropdowns when clicking outside
+document.addEventListener('click', e => {
+  if (openDropdown && !e.target.closest('.status-wrap')) {
+    closeAllDropdowns();
+  }
+});
+
+function closeAllDropdowns() {
+  document.querySelectorAll('.status-dropdown.open').forEach(d => d.classList.remove('open'));
+  openDropdown = null;
+}
+
+function toggleDropdown(memberId, projectId, el) {
+  const dd = el.querySelector('.status-dropdown');
+  if (dd.classList.contains('open')) {
+    dd.classList.remove('open');
+    openDropdown = null;
+  } else {
+    closeAllDropdowns();
+    dd.classList.add('open');
+    openDropdown = { memberId, projectId };
+  }
+}
+
+function setStatus(memberId, projectId, statusKey) {
+  const m = members.find(m => m.id === memberId);
+  const p = m.projects.find(p => p.id === projectId);
+  p.status = statusKey;
+  saveData();
+  closeAllDropdowns();
+  render();
+}
+
+function render() {
+  const board = document.getElementById('board');
+  board.innerHTML = '';
+
+  members.forEach((member, idx) => {
+    const c = COLORS[idx % COLORS.length];
+    const col = document.createElement('div');
+    col.className = 'column';
+    col.dataset.memberId = member.id;
+    col.style.background = c.bg;
+    col.style.borderColor = c.border;
+
+    col.addEventListener('dragover', e => {
+      e.preventDefault();
+      col.style.background = c.light;
+      col.style.borderColor = c.header;
+      col.style.boxShadow = `0 4px 20px ${c.border}50`;
+    });
+    col.addEventListener('dragleave', e => {
+      if (!col.contains(e.relatedTarget)) {
+        col.style.background = c.bg;
+        col.style.borderColor = c.border;
+        col.style.boxShadow = '0 2px 8px #0001';
+      }
+    });
+    col.addEventListener('drop', e => {
+      e.preventDefault();
+      col.style.background = c.bg;
+      col.style.borderColor = c.border;
+      col.style.boxShadow = '0 2px 8px #0001';
+      if (!draggingProjectId || draggingFromMemberId === member.id) return;
+      const fromMember = members.find(m => m.id === draggingFromMemberId);
+      const proj = fromMember.projects.find(p => p.id === draggingProjectId);
+      fromMember.projects = fromMember.projects.filter(p => p.id !== draggingProjectId);
+      member.projects.push(proj);
+      saveData(); render();
+    });
+
+    // Header
+    const header = document.createElement('div');
+    header.className = 'col-header';
+    header.style.background = c.header;
+    header.innerHTML = `
+      <span class="col-header-name">${escHtml(member.name)}</span>
+      <div class="col-header-right">
+        <span class="col-count">${member.projects.length}</span>
+        <button class="btn-remove-member" onclick="removeMember(${member.id})">×</button>
+      </div>`;
+    col.appendChild(header);
+
+    // Body
+    const body = document.createElement('div');
+    body.className = 'col-body';
+
+    if (member.projects.length === 0) {
+      body.innerHTML = '<div class="empty-msg">אין פרויקטים עדיין</div>';
+    }
+
+    member.projects.forEach(proj => {
+      const st = getStatus(proj.status || 'concept');
+
+      const card = document.createElement('div');
+      card.className = 'project-card';
+      card.style.borderColor = c.border;
+      card.draggable = true;
+
+      // Status options HTML
+      const optionsHtml = STATUSES.map(s => `
+        <div class="status-option" onclick="setStatus(${member.id},'${proj.id}','${s.key}')">
+          <span class="status-dot" style="background:${s.dot}"></span>
+          <span style="color:#1E293B">${s.label}</span>
+          ${s.key === (proj.status||'concept') ? '<span style="margin-right:auto;color:#94A3B8;font-size:11px">✓</span>' : ''}
+        </div>`).join('');
+
+      card.innerHTML = `
+        <div class="card-top">
+          <span class="project-text" ondblclick="startEdit(${member.id},'${proj.id}',this)" title="לחץ פעמיים לעריכה">${escHtml(proj.text)}</span>
+          <button class="btn-remove-proj" onclick="removeProject(${member.id},'${proj.id}')">×</button>
+        </div>
+        <div class="status-wrap">
+          <span class="status-badge"
+            style="background:${st.bg};color:${st.color};border-color:${st.dot}20"
+            onclick="toggleDropdown(${member.id},'${proj.id}',this.parentElement)">
+            <span class="status-dot" style="background:${st.dot};display:inline-block;width:7px;height:7px;border-radius:50%;margin-left:5px;vertical-align:middle"></span>${st.label} ▾
+          </span>
+          <div class="status-dropdown">${optionsHtml}</div>
+        </div>`;
+
+      card.addEventListener('dragstart', () => {
+        draggingProjectId = proj.id;
+        draggingFromMemberId = member.id;
+        setTimeout(() => card.classList.add('dragging'), 0);
+      });
+      card.addEventListener('dragend', () => {
+        card.classList.remove('dragging');
+        draggingProjectId = null;
+        draggingFromMemberId = null;
+      });
+      body.appendChild(card);
+    });
+
+    // Add project form
+    const addForm = document.createElement('div');
+    addForm.className = 'add-project-form';
+    addForm.id = `apf-${member.id}`;
+    addForm.innerHTML = `
+      <input id="api-${member.id}" type="text" placeholder="שם פרויקט" style="border-color:${c.border}"
+        onkeydown="if(event.key==='Enter')confirmAddProject(${member.id}); if(event.key==='Escape')hideAddProject(${member.id});">
+      <button class="btn-add-proj-confirm" style="background:${c.header}" onclick="confirmAddProject(${member.id})">✓</button>`;
+    body.appendChild(addForm);
+
+    const addBtn = document.createElement('button');
+    addBtn.className = 'btn-add-project';
+    addBtn.id = `apb-${member.id}`;
+    addBtn.style.borderColor = c.border;
+    addBtn.style.color = c.header;
+    addBtn.textContent = '＋ הוסף פרויקט';
+    addBtn.onclick = () => showAddProject(member.id);
+    body.appendChild(addBtn);
+
+    col.appendChild(body);
+    board.appendChild(col);
+  });
+}
+
+function showAddMemberForm() {
+  document.getElementById('addMemberForm').classList.add('visible');
+  document.getElementById('newMemberInput').focus();
+}
+function hideAddMemberForm() {
+  document.getElementById('addMemberForm').classList.remove('visible');
+  document.getElementById('newMemberInput').value = '';
+}
+function confirmAddMember() {
+  const val = document.getElementById('newMemberInput').value.trim();
+  if (!val) return;
+  members.push({ id:++nextId, name:val, projects:[] });
+  saveData(); render(); hideAddMemberForm();
+}
+function removeMember(memberId) {
+  if (!confirm('להסיר את איש הצוות?')) return;
+  members = members.filter(m => m.id !== memberId);
+  saveData(); render();
+}
+function showAddProject(memberId) {
+  document.getElementById(`apb-${memberId}`).style.display = 'none';
+  document.getElementById(`apf-${memberId}`).classList.add('visible');
+  document.getElementById(`api-${memberId}`).focus();
+}
+function hideAddProject(memberId) {
+  document.getElementById(`apb-${memberId}`).style.display = '';
+  document.getElementById(`apf-${memberId}`).classList.remove('visible');
+  document.getElementById(`api-${memberId}`).value = '';
+}
+function confirmAddProject(memberId) {
+  const val = document.getElementById(`api-${memberId}`).value.trim();
+  if (!val) return;
+  const m = members.find(m => m.id === memberId);
+  m.projects.push({ id:`p${++nextId}`, text:val, status:'concept' });
+  saveData(); render();
+}
+function removeProject(memberId, projectId) {
+  const m = members.find(m => m.id === memberId);
+  m.projects = m.projects.filter(p => p.id !== projectId);
+  saveData(); render();
+}
+function startEdit(memberId, projectId, spanEl) {
+  const currentText = spanEl.textContent;
+  const input = document.createElement('input');
+  input.className = 'project-edit-input';
+  input.value = currentText;
+  spanEl.replaceWith(input);
+  input.focus();
+  const finish = () => {
+    const newText = input.value.trim() || currentText;
+    const m = members.find(m => m.id === memberId);
+    const p = m.projects.find(p => p.id === projectId);
+    p.text = newText; saveData(); render();
+  };
+  input.addEventListener('blur', finish);
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') input.blur();
+    if (e.key === 'Escape') render();
+  });
+}
+
+render();
+</script>
+</body>
+</html>
